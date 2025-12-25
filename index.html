@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PlantDocBot – AI Leaf Disease Detection</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef2f5;
+            padding: 30px;
+            text-align: center;
+        }
+        .container {
+            max-width: 540px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 0 15px rgba(0,0,0,0.1);
+        }
+
+        .tabs {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            background: #d8e2ff;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        .tab.active {
+            background: #2b7cff;
+            color: white;
+        }
+
+        #preview {
+            width: 100%;
+            display: none;
+            margin-top: 15px;
+            border-radius: 10px;
+        }
+        .result {
+            text-align: left;
+            margin-top: 20px;
+            background: #f6f8ff;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        .card {
+            padding: 12px;
+            background: #fff;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            border-left: 5px solid #2b7cff;
+        }
+
+        button {
+            background: #2b7cff;
+            color: white;
+            border: none;
+            padding: 12px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #1a5ed5;
+        }
+
+        input[type="text"] {
+            width: 90%;
+            padding: 10px;
+            margin-top: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>🌿 PlantDocBot</h2>
+    <p>AI-powered leaf disease diagnosis</p>
+
+    <!-- Tabs -->
+    <div class="tabs">
+        <div id="tabImage" class="tab active" onclick="showTab('image')">📸 Image Diagnosis</div>
+        <div id="tabText" class="tab" onclick="showTab('text')">🔍 Text Search</div>
+    </div>
+
+    <!-- Image Diagnosis -->
+    <div id="imageSection">
+        <input type="file" id="imageInput" accept="image/*">
+        <img id="preview">
+        <button onclick="submitImage()">Analyze Leaf</button>
+    </div>
+
+    <!-- Text Search -->
+    <div id="textSection" style="display:none;">
+        <input type="text" id="searchInput" placeholder="Type disease name or symptoms...">
+        <button onclick="searchDisease()">Search Disease</button>
+    </div>
+
+    <div id="output" class="result" style="display:none;"></div>
+</div>
+
+
+<script>
+function showTab(type) {
+    document.getElementById("tabImage").classList.remove("active");
+    document.getElementById("tabText").classList.remove("active");
+    document.getElementById("imageSection").style.display = "none";
+    document.getElementById("textSection").style.display = "none";
+
+    if (type === "image") {
+        document.getElementById("tabImage").classList.add("active");
+        document.getElementById("imageSection").style.display = "block";
+    } else {
+        document.getElementById("tabText").classList.add("active");
+        document.getElementById("textSection").style.display = "block";
+    }
+}
+
+function submitImage() {
+    let file = document.getElementById("imageInput").files[0];
+    if (!file) return alert("Please select an image!");
+
+    let formData = new FormData();
+    formData.append("file", file);
+
+    fetch("http://127.0.0.1:8000/predict", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => displayPrediction(data))
+    .catch(err => alert("Error connecting to API"));
+}
+
+function searchDisease() {
+    let query = document.getElementById("searchInput").value.trim();
+    if (query === "") return alert("Type something!");
+
+    fetch("http://127.0.0.1:8000/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+    })
+    .then(res => res.json())
+    .then(data => displaySearch(data))
+    .catch(err => alert("Error connecting to API"));
+}
+
+
+function displayPrediction(data) {
+    let out = document.getElementById("output");
+    out.style.display = "block";
+
+    out.innerHTML = `
+        <h3>✨ Prediction Result</h3>
+        <div class="card"><b>Disease:</b> ${data.disease}</div>
+        <div class="card"><b>Confidence:</b> ${(data.confidence * 100).toFixed(2)}%</div>
+
+        <h3>📘 Disease Details</h3>
+        <div class="card"><b>Cause:</b> ${data.details.Cause}</div>
+        <div class="card"><b>Symptoms:</b> ${data.details.Symptoms}</div>
+        <div class="card"><b>Prevention:</b> ${data.details.Prevention}</div>
+        <div class="card"><b>Treatment:</b> ${data.details.Treatment}</div>
+
+        <h3>🧪 Similar Diseases (BERT)</h3>
+        <ul>
+            ${data.similar_diseases.map(item => `
+                <li><b>${item["Disease Name"]}</b> – ${item["Symptoms"]}</li>
+            `).join("")}
+        </ul>
+    `;
+}
+
+function displaySearch(data) {
+    let out = document.getElementById("output");
+    out.style.display = "block";
+
+    out.innerHTML = `
+        <h3>🔍 Search Results for: ${data.query}</h3>
+        <ul>
+            ${data.results.map(r => `
+                <li>
+                    <b>${r["Disease Name"]}</b><br>
+                    <small>${r["Symptoms"]}</small>
+                </li>
+            `).join("")}
+        </ul>
+    `;
+}
+
+// Preview image
+document.getElementById("imageInput").addEventListener("change", function() {
+    let file = this.files[0];
+    let preview = document.getElementById("preview");
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+});
+</script>
+
+</body>
+</html>
+
